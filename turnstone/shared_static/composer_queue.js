@@ -913,8 +913,17 @@ export function postAndSettleSend(queue, sendRequest, ctx) {
       if (ctx.queuedEl) queue.remove(ctx.queuedEl);
       if (ctx.optimisticEl && ctx.optimisticEl.isConnected)
         ctx.optimisticEl.remove();
+      // The transport arm is where an auth failure lands: authFetch rejects
+      // once a session renewal is refused, so this is the one arm that both
+      // destroys the composer (sendMessage cleared it before the POST) and
+      // can force a re-login.  Every server-rejected arm above restores the
+      // text; this one has to as well, or a session expiry eats whatever the
+      // operator was writing.
+      if (typeof ctx.restoreInput === "function") ctx.restoreInput();
       ctx.renderError(
-        "Connection error: " + (err && err.message ? err.message : err),
+        err && err.message === "auth"
+          ? "Your session expired. Please sign in again."
+          : "Connection error: " + (err && err.message ? err.message : err),
       );
       if (!ctx.isBusy) ctx.setBusy(false);
     });
